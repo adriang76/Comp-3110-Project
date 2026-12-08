@@ -12,13 +12,6 @@ const statusLabels = {
   unresolved: 'Unresolved',
   added: 'Unmapped new',
 };
-const demoLabels = {
-  calculator: 'Calculator — moved methods',
-  counter: 'Counter — reorder and edit',
-  ValidAnagram: 'Valid Anagram',
-  mincostclimbingstairs: 'Min Cost Climbing Stairs',
-  perfectsquares: 'Perfect Squares',
-};
 const percent = (value) => value == null ? '—' : `${(100 * value).toFixed(0)}%`;
 
 function element(tag, text = null, className = '') {
@@ -43,7 +36,7 @@ async function runComparison(payload, title) {
   lastRequest = { payload, title };
   $('message').className = '';
   $('message').textContent = 'Running eight Git diff judges…';
-  $('compare').disabled = $('demo').disabled = true;
+  $('compare').disabled = true;
   try {
     const response = await fetch('/api/compare', {
       method: 'POST',
@@ -64,7 +57,7 @@ async function runComparison(payload, title) {
     $('message').className = 'error';
     $('message').textContent = error.message || 'Comparison failed.';
   } finally {
-    $('compare').disabled = $('demo').disabled = false;
+    $('compare').disabled = false;
   }
 }
 
@@ -72,32 +65,6 @@ $('form').addEventListener('submit', (event) => {
   event.preventDefault();
   runComparison({ old_url: $('old').value, new_url: $('new').value }, 'GitHub file comparison');
 });
-
-$('demo').addEventListener('click', () => {
-  const name = $('sample').value;
-  const label = demoLabels[name] || name;
-  runComparison({ sample: name }, label);
-});
-
-async function loadDemos() {
-  try {
-    const response = await fetch('/api/datasets');
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || 'Unable to list dataset examples.');
-    $('sample').replaceChildren();
-    for (const name of body.datasets) {
-      const option = element('option', demoLabels[name] || name);
-      option.value = name;
-      $('sample').append(option);
-    }
-    $('sample').disabled = body.datasets.length === 0;
-    $('demo').disabled = body.datasets.length === 0;
-  } catch (error) {
-    $('message').className = 'error';
-    $('message').textContent = error.message || 'Unable to load offline demonstrations.';
-  }
-}
-loadDemos();
 
 $('strategy').addEventListener('change', () => {
   if (lastRequest) runComparison(lastRequest.payload, lastRequest.title);
@@ -206,26 +173,6 @@ function selectLine(oldLine) {
   renderTable();
   renderInspector();
 }
-
-function csvField(value) {
-  const text = value == null ? '' : String(value);
-  return `"${text.replaceAll('"', '""')}"`;
-}
-
-$('csv').addEventListener('click', () => {
-  if (!resultData) return;
-  const rows = [['old_line', 'new_line', 'status', 'vote_share']];
-  for (const mapping of resultData.mappings) {
-    rows.push([mapping.old, mapping.new, mapping.status, mapping.share ?? '']);
-  }
-  const csv = rows.map((row) => row.map(csvField).join(',')).join('\r\n');
-  const downloadUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const link = element('a');
-  link.href = downloadUrl;
-  link.download = 'line-mappings.csv';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(downloadUrl), 1_000);
-});
 
 function renderInspector() {
   const root = $('inspector');
