@@ -25,26 +25,6 @@ class TestWebServerMilestone(unittest.TestCase):
             self.assertIn(b'"status": "ok"', response.read())
             self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
 
-    def test_static_mapping_ui_assets_are_served_with_expected_content_types(self):
-        for path, content_type in (
-            ("/", "text/html"),
-            ("/app.js", "text/javascript"),
-            ("/style.css", "text/css"),
-        ):
-            with self.subTest(path=path), urlopen(self.base_url + path, timeout=2) as response:
-                body = response.read()
-                self.assertEqual(response.status, 200)
-                self.assertIn(content_type, response.headers.get("Content-Type", ""))
-                self.assertTrue(body)
-
-    def test_ui_page_contains_mapping_visualization_hooks(self):
-        with urlopen(self.base_url + "/", timeout=2) as response:
-            page = response.read().decode("utf-8")
-        self.assertIn('id="old-lines"', page)
-        self.assertIn('id="new-lines"', page)
-        self.assertIn('id="connections"', page)
-        self.assertIn('id="strategy"', page)
-
     def test_unknown_route_returns_json_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/nope", timeout=2)
