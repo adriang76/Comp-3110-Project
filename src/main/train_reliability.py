@@ -227,6 +227,13 @@ def train_from_corpus(
         random_seed=seed,
         training_corpus_config=corpus_config,
     )
+    tuned_minimum_weight, threshold_validation_metrics = select_validation_weight_threshold(
+        bundle["models"],
+        generated["validation"],
+    )
+    bundle["minimum_candidate_weight"] = tuned_minimum_weight
+    bundle["decision_threshold_selection"] = "selected by validation F1; tie-break by precision then higher minimum weight"
+    bundle["validation_threshold_metrics"] = threshold_validation_metrics
     save_reliability_bundle(bundle, model_path)
 
     overall_training_time = sum(
@@ -244,11 +251,89 @@ def train_from_corpus(
         "aggregate_model_training_time_seconds": overall_training_time,
         "total_pipeline_time_seconds": perf_counter() - pipeline_started,
         "random_seed": seed,
+        "selected_minimum_candidate_weight": tuned_minimum_weight,
+        "validation_threshold_metrics": threshold_validation_metrics,
         "models": model_metrics,
     }
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
     metrics_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report
+
+
+def select_validation_weight_threshold(
+    models: Mapping[str, Any],
+    validation_pairs,
+    candidates: Sequence[float] = (0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0),
+) -> tuple[float, dict[str, float | int]]:
+    """Select an absolute reliability-mass cutoff on held-out validation pairs.
+
+    Predictions and feature vectors are built once. Labels are consulted only
+    to choose a threshold; the held-out test file split is never passed here.
+    """
+    from .adaptive_voting import adaptive_weighted_vote
+    from .features import CandidateFeatureExtractor
+    from .reliability_data import default_judges, run_judge_predictions
+    from .model_store import correct_class_probability
+
+    if not candidates or any(value < 0 for value in candidates):
+        raise ValueError("threshold candidates must be a nonempty sequence of nonnegative weights")
+    prepared = []
+    for pair in validation_pairs:
+        old_lines = pair.old_content()
+        new_lines = pair.new_content()
+        predictions = run_judge_predictions(old_lines, new_lines, default_judges(), use_movement=True)
+        extractor = CandidateFeatureExtractor(old_lines, new_lines, predictions)
+        reliabilities: dict[str, dict[int, float]] = {name: {} for name in JUDGE_NAMES}
+        feature_rows = extractor.extract_all()
+        for judge_name in JUDGE_NAMES:
+            for old_line, feature_dict in feature_rows[judge_name].items():
+                feature_vector = [float(feature_dict[name]) for name in FEATURE_NAMES]
+                reliabilities[judge_name][old_line] = correct_class_probability(
+                    models[judge_name],
+                    feature_vector,
+                )
+        prepared.append((pair, predictions, reliabilities))
+
+    best_threshold = float(candidates[0])
+    best_metrics: dict[str, float | int] | None = None
+    best_key: tuple[float, float, float] | None = None
+    for candidate_threshold in sorted(set(float(value) for value in candidates)):
+        correct = incorrect = positive_ground_truth = accepted = 0
+        for pair, predictions, reliabilities in prepared:
+            result = adaptive_weighted_vote(
+                predictions,
+                reliabilities,
+                len(pair.old_lines),
+                threshold_share=0.5,
+                minimum_candidate_weight=candidate_threshold,
+            )
+            truth = pair.ground_truth
+            positive_ground_truth += sum(new_line > 0 for new_line in truth.values())
+            accepted += len(result.mapping)
+            for old_line, new_line in result.mapping.items():
+                if truth.get(old_line, -1) == new_line:
+                    correct += 1
+                else:
+                    incorrect += 1
+        missing = max(0, positive_ground_truth - correct)
+        precision = correct / accepted if accepted else 0.0
+        recall = correct / positive_ground_truth if positive_ground_truth else 1.0
+        f1 = (2 * precision * recall / (precision + recall)) if precision + recall else 0.0
+        metrics: dict[str, float | int] = {
+            "validation_correct": correct,
+            "validation_incorrect": incorrect,
+            "validation_missing": missing,
+            "validation_accepted": accepted,
+            "validation_precision": precision,
+            "validation_coverage": recall,
+            "validation_f1": f1,
+        }
+        key = (f1, precision, candidate_threshold)
+        if best_key is None or key > best_key:
+            best_key = key
+            best_threshold = candidate_threshold
+            best_metrics = metrics
+    return best_threshold, best_metrics or {}
 
 
 def _group_examples(examples: Sequence[ReliabilityExample]) -> dict[str, list[ReliabilityExample]]:

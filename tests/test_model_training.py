@@ -12,7 +12,8 @@ from src.main.model_store import (
     save_reliability_bundle,
 )
 from src.main.reliability_data import ReliabilityExample
-from src.main.train_reliability import train_reliability_models
+from src.main.synthetic_data import SourceLine, SyntheticPair
+from src.main.train_reliability import select_validation_weight_threshold, train_reliability_models
 
 
 def _example(judge, source, label, value):
@@ -87,6 +88,25 @@ class TestReliabilityTraining(unittest.TestCase):
     def test_missing_model_has_clear_error(self):
         with self.assertRaisesRegex(FileNotFoundError, "Reliability model not found"):
             load_reliability_bundle("does-not-exist.joblib", trusted=True)
+
+    def test_decision_threshold_is_selected_from_validation_pairs(self):
+        source_lines = (SourceLine(1, "alpha = 1"), SourceLine(2, "return alpha"))
+        validation_pair = SyntheticPair(
+            "validation-source",
+            source_lines,
+            source_lines,
+            {1: 1, 2: 2},
+            (),
+        )
+        models = {
+            judge: ConstantProbabilityModel(1.0, len(FEATURE_NAMES))
+            for judge in JUDGE_NAMES
+        }
+        threshold, metrics = select_validation_weight_threshold(models, [validation_pair])
+        self.assertEqual(threshold, 2.0)
+        self.assertEqual(metrics["validation_correct"], 2)
+        self.assertEqual(metrics["validation_accepted"], 2)
+        self.assertEqual(metrics["validation_f1"], 1.0)
 
 
 if __name__ == "__main__":
