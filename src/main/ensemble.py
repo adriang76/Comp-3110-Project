@@ -85,3 +85,10 @@ def four_line_judge_ensemble(threshold: int | None = None) -> EnsembleDiffEngine
 def four_token_judge_ensemble(threshold: int | None = None) -> EnsembleDiffEngine:
     """Return the four token-only judges; default majority is three votes."""
     return EnsembleDiffEngine(token_judges(), threshold)
+
+
+def full_ensemble_with_movement(threshold: int | None = None) -> EnsembleDiffEngine:
+    """Return all eight judges with shared exact-move recovery enabled."""
+    from .movement import detect_moved_lines
+
+    return EnsembleDiffEngine(threshold=threshold, movement_detector=detect_moved_lines)
