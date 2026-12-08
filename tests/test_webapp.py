@@ -1,3 +1,4 @@
+import json
 import threading
 import unittest
 from urllib.error import HTTPError
@@ -51,6 +52,24 @@ class TestWebServerMilestone(unittest.TestCase):
         self.assertIn("function renderInspector()", script)
         self.assertIn("vote.reliability", script)
         self.assertIn("vote.weight", script)
+
+    def test_dataset_endpoint_exposes_existing_repository_examples(self):
+        with urlopen(self.base_url + "/api/datasets", timeout=2) as response:
+            payload = json.loads(response.read())
+        self.assertEqual(
+            set(payload["datasets"]),
+            {"calculator", "counter", "ValidAnagram", "mincostclimbingstairs", "perfectsquares"},
+        )
+
+    def test_browser_bundle_has_demo_and_csv_controls(self):
+        with urlopen(self.base_url + "/", timeout=2) as response:
+            page = response.read().decode("utf-8")
+        with urlopen(self.base_url + "/app.js", timeout=2) as response:
+            script = response.read().decode("utf-8")
+        self.assertIn('id="sample"', page)
+        self.assertIn('id="csv"', page)
+        self.assertIn("/api/datasets", script)
+        self.assertIn("line-mappings.csv", script)
 
     def test_unknown_route_returns_json_404(self):
         with self.assertRaises(HTTPError) as error:

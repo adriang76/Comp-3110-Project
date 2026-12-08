@@ -45,12 +45,18 @@
           <button id="compare" type="submit" class="primary">Compare files <span aria-hidden="true">→</span></button>
         </div>
       </form>
+      <div class="sample">
+        <span>Try a bundled example (offline)</span>
+        <select id="sample" aria-label="Bundled dataset example" disabled></select>
+        <button id="demo" type="button" disabled>Load demo</button>
+      </div>
       <div id="message" role="status" aria-live="polite"></div>
     </section>
 
     <section id="results" hidden>
       <div class="result-heading">
         <div><div class="eyebrow">COMPARISON RESULTS</div><h2 id="result-title">Line correspondences</h2></div>
+        <button id="csv" type="button">Export mapping CSV <span aria-hidden="true">↓</span></button>
       </div>
       <div class="stats" id="stats" aria-label="Comparison statistics"></div>
 
