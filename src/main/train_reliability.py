@@ -52,6 +52,7 @@ def train_reliability_models(
     random_seed: int = 42,
     training_corpus_config: Mapping[str, Any] | None = None,
     minimum_candidate_weight: float = 0.5,
+    tune_hyperparameters: bool = True,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Fit eight probability estimators and compute validation diagnostics.
 
@@ -69,7 +70,7 @@ def train_reliability_models(
     metrics: dict[str, Any] = {}
 
     try:
-        from sklearn.metrics import accuracy_score, brier_score_loss, precision_score, recall_score
+        from sklearn.metrics import accuracy_score, brier_score_loss, f1_score, precision_score, recall_score
         from sklearn.tree import DecisionTreeClassifier
     except ImportError as error:
         raise RuntimeError("scikit-learn is required; install requirements-ml.txt") from error
@@ -81,23 +82,55 @@ def train_reliability_models(
         train_y = [example.label for example in train_rows]
         class_distribution = dict(sorted(Counter(train_y).items()))
         started = perf_counter()
+        validation_y = [example.label for example in validation_rows]
+        validation_X = [_feature_vector(example) for example in validation_rows]
 
         if len(set(train_y)) < 2:
             constant_probability = float(train_y[0]) if train_y else 0.0
             model = ConstantProbabilityModel(constant_probability, len(FEATURE_NAMES))
+            selected_params = {
+                "kind": "constant_probability",
+                "probability_correct": constant_probability,
+            }
         else:
-            model = DecisionTreeClassifier(
-                max_depth=int(params["max_depth"]),
-                min_samples_leaf=int(params["min_samples_leaf"]),
-                random_state=int(params["random_state"]),
-                class_weight=params.get("class_weight", "balanced"),
+            depth_candidates = _parameter_candidates(int(params["max_depth"]), tune_hyperparameters, leaf=False)
+            leaf_candidates = _parameter_candidates(int(params["min_samples_leaf"]), tune_hyperparameters, leaf=True)
+            fitted_candidates = []
+            for depth in depth_candidates:
+                for leaf_size in leaf_candidates:
+                    candidate = DecisionTreeClassifier(
+                        max_depth=depth,
+                        min_samples_leaf=leaf_size,
+                        random_state=int(params["random_state"]),
+                        class_weight=params.get("class_weight", "balanced"),
+                    )
+                    candidate.fit(train_X, train_y)
+                    probabilities = [
+                        correct_class_probability(candidate, row)
+                        for row in validation_X
+                    ]
+                    predicted_labels = [int(value >= 0.5) for value in probabilities]
+                    if validation_y:
+                        brier = float(brier_score_loss(validation_y, probabilities))
+                        f1 = float(f1_score(validation_y, predicted_labels, zero_division=0))
+                    else:
+                        brier, f1 = float("inf"), 0.0
+                    fitted_candidates.append((brier, -f1, depth, leaf_size, candidate))
+            _, _, selected_depth, selected_leaf, model = min(
+                fitted_candidates,
+                key=lambda values: values[:4],
             )
-            model.fit(train_X, train_y)
+            selected_params = {
+                "kind": "decision_tree",
+                "max_depth": selected_depth,
+                "min_samples_leaf": selected_leaf,
+                "random_state": int(params["random_state"]),
+                "class_weight": params.get("class_weight", "balanced"),
+                "selection_metric": "validation_brier_score_then_f1",
+            }
         training_seconds = perf_counter() - started
         models[judge_name] = model
 
-        validation_y = [example.label for example in validation_rows]
-        validation_X = [_feature_vector(example) for example in validation_rows]
         validation_probabilities = [
             correct_class_probability(model, row)
             for row in validation_X
@@ -139,6 +172,7 @@ def train_reliability_models(
             "feature_importance": importance,
             "tree_depth": int(tree.max_depth) if tree is not None else 0,
             "model_kind": "decision_tree" if tree is not None else "constant_probability",
+            "selected_hyperparameters": selected_params,
         }
 
     bundle: dict[str, Any] = {
@@ -148,6 +182,16 @@ def train_reliability_models(
         "judge_names": JUDGE_NAMES,
         "models": models,
         "hyperparameters": params,
+        "hyperparameter_tuning": {
+            "enabled": tune_hyperparameters,
+            "selection_metric": "validation_brier_score_then_f1",
+            "max_depth_candidates": _parameter_candidates(int(params["max_depth"]), tune_hyperparameters, leaf=False),
+            "min_samples_leaf_candidates": _parameter_candidates(int(params["min_samples_leaf"]), tune_hyperparameters, leaf=True),
+        },
+        "per_judge_hyperparameters": {
+            name: values["selected_hyperparameters"]
+            for name, values in metrics.items()
+        },
         "training_corpus_config": dict(training_corpus_config or {}),
         "random_seed": random_seed,
         "dependency_versions": {
@@ -173,6 +217,7 @@ def train_from_corpus(
     model_path: Path,
     metrics_path: Path,
     generation_config_path: Path,
+    tune_hyperparameters: bool = True,
 ) -> dict[str, Any]:
     """Collect, file-split, generate, fit, validate, and persist the model."""
     pipeline_started = perf_counter()
@@ -226,6 +271,7 @@ def train_from_corpus(
         hyperparameters=hyperparameters,
         random_seed=seed,
         training_corpus_config=corpus_config,
+        tune_hyperparameters=tune_hyperparameters,
     )
     tuned_minimum_weight, threshold_validation_metrics = select_validation_weight_threshold(
         bundle["models"],
@@ -349,6 +395,16 @@ def _feature_vector(example: ReliabilityExample) -> list[float]:
     return [float(example.features[name]) for name in FEATURE_NAMES]
 
 
+def _parameter_candidates(base: int, tune: bool, leaf: bool) -> list[int]:
+    if not tune:
+        return [base]
+    if leaf:
+        candidates = [max(1, base // 2), base, base * 2]
+    else:
+        candidates = [max(1, base - 1), base, base + 1]
+    return sorted(set(candidates))
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train one reliability model for each diff judge")
     parser.add_argument("--corpus-root", type=Path, action="append", default=[], help="source root; repeat for multiple roots (default: Python standard library)")
@@ -360,6 +416,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--max-depth", type=int, default=4)
     parser.add_argument("--min-samples-leaf", type=int, default=25)
     parser.add_argument("--class-weight", choices=["balanced", "none"], default="balanced")
+    parser.add_argument("--no-hyperparameter-tuning", action="store_true", help="fit only the configured tree depth and leaf size")
     parser.add_argument("--model", type=Path, default=Path("models/reliability.joblib"))
     parser.add_argument("--metrics", type=Path, default=Path("results/reliability_training_metrics.json"))
     parser.add_argument("--generation-config", type=Path, default=Path("results/synthetic_generation.json"))
@@ -392,6 +449,7 @@ def main(argv: list[str] | None = None) -> int:
         args.model,
         args.metrics,
         args.generation_config,
+        not args.no_hyperparameter_tuning,
     )
     print(json.dumps({key: value for key, value in report.items() if key != "models"}, indent=2))
     for judge_name, values in report["models"].items():

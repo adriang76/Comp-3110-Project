@@ -49,6 +49,7 @@ class TestReliabilityTraining(unittest.TestCase):
         self.assertEqual(tuple(bundle["judge_names"]), JUDGE_NAMES)
         self.assertEqual(set(bundle["models"]), set(JUDGE_NAMES))
         self.assertEqual(len(bundle["feature_names"]), len(FEATURE_NAMES))
+        self.assertTrue(bundle["hyperparameter_tuning"]["enabled"])
         for judge in JUDGE_NAMES:
             self.assertEqual(metrics[judge]["training_examples"], 60)
             self.assertEqual(metrics[judge]["class_distribution"], {"incorrect": 30, "correct": 30})
@@ -57,6 +58,7 @@ class TestReliabilityTraining(unittest.TestCase):
             self.assertIn("validation_recall", metrics[judge])
             self.assertEqual(metrics[judge]["tree_depth"], 1)
             self.assertEqual(set(metrics[judge]["feature_importance"]), set(FEATURE_NAMES))
+            self.assertEqual(metrics[judge]["selected_hyperparameters"]["kind"], "decision_tree")
 
     def test_one_class_and_no_example_models_are_supported(self):
         training = [_example(judge, "single", 1, 1.0) for judge in JUDGE_NAMES[:1]]
