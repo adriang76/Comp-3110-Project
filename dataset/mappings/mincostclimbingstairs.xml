@@ -1,0 +1,28 @@
+<?xml version='1.0' encoding='utf-8'?>
+<lineMapping oldFile="../original/mincostclimbingstairs_v1.cpp"
+             newFile="../modified/mincostclimbingstairs_v2.cpp">
+    <mapping oldLine="1" newLine="1" />
+    <mapping oldLine="2" newLine="2" />
+    <mapping oldLine="3" newLine="3" />
+    <mapping oldLine="4" newLine="4" />
+    <mapping oldLine="5" newLine="5" />
+    <mapping oldLine="6" newLine="6" />
+    <mapping oldLine="7" newLine="7" />
+    <mapping oldLine="8" newLine="-1" />
+    <mapping oldLine="9" newLine="8" />
+    <mapping oldLine="10" newLine="-1" />
+    <mapping oldLine="11" newLine="-1" />
+    <mapping oldLine="12" newLine="-1" />
+    <mapping oldLine="13" newLine="-1" />
+    <mapping oldLine="14" newLine="9" />
+    <mapping oldLine="15" newLine="10" />
+    <mapping oldLine="16" newLine="15" />
+    <mapping oldLine="17" newLine="13" />
+    <mapping oldLine="18" newLine="14" />
+    <mapping oldLine="19" newLine="12" />
+    <mapping oldLine="20" newLine="16" />
+    <mapping oldLine="21" newLine="17" />
+    <mapping oldLine="22" newLine="18" />
+</lineMapping>
+
+

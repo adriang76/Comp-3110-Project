@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<lineMapping oldFile="../original/ValidAnagram_v1.py" newFile="../modified/ValidAnagram_v2.py">
+    <mapping oldLine="1" newLine="1" />
+    <mapping oldLine="2" newLine="2" />
+    <mapping oldLine="3" newLine="5" />
+    <mapping oldLine="4" newLine="6" />
+    <mapping oldLine="5" newLine="3" />
+    <mapping oldLine="6" newLine="4" />
+    <mapping oldLine="7" newLine="7" />
+    <mapping oldLine="8" newLine="8" />
+    <mapping oldLine="9" newLine="10" />
+    <mapping oldLine="10" newLine="11" />
+</lineMapping>

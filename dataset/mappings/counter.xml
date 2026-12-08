@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<lineMapping oldFile="../original/counter_v1.java" newFile="../modified/counter_v2.java">
+    <mapping oldLine="1" newLine="1" />
+    <mapping oldLine="2" newLine="2" />
+    <mapping oldLine="3" newLine="4" />
+    <mapping oldLine="4" newLine="5" />
+    <mapping oldLine="5" newLine="6" />
+    <mapping oldLine="6" newLine="10" />
+    <mapping oldLine="7" newLine="11" />
+    <mapping oldLine="8" newLine="12" />
+    <mapping oldLine="9" newLine="7" />
+    <mapping oldLine="10" newLine="8" />
+    <mapping oldLine="11" newLine="9" />
+    <mapping oldLine="12" newLine="13" />
+</lineMapping>
