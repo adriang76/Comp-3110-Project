@@ -85,6 +85,16 @@ class TestReliabilityTraining(unittest.TestCase):
         with self.assertRaises(ModelCompatibilityError):
             save_reliability_bundle(invalid, "unused.joblib")
 
+    def test_model_loader_rejects_incompatible_sklearn_version(self):
+        invalid = dict(self.bundle)
+        invalid["dependency_versions"] = dict(invalid["dependency_versions"])
+        invalid["dependency_versions"]["scikit-learn"] = "99.0.0"
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = Path(temporary_directory) / "incompatible.joblib"
+            save_reliability_bundle(invalid, path)
+            with self.assertRaisesRegex(ModelCompatibilityError, "scikit-learn"):
+                load_reliability_bundle(path, trusted=True)
+
     def test_missing_model_has_clear_error(self):
         with self.assertRaisesRegex(FileNotFoundError, "Reliability model not found"):
             load_reliability_bundle("does-not-exist.joblib", trusted=True)

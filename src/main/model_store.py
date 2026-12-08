@@ -7,6 +7,7 @@ from an untrusted source; callers must opt in explicitly.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib import metadata
 import os
 from pathlib import Path
 import tempfile
@@ -111,6 +112,17 @@ def load_reliability_bundle(
     if not isinstance(bundle, dict):
         raise ModelCompatibilityError("Reliability model artifact must contain a dictionary")
     _validate_bundle(bundle)
+    recorded_sklearn = bundle.get("dependency_versions", {}).get("scikit-learn")
+    if recorded_sklearn:
+        try:
+            runtime_sklearn = metadata.version("scikit-learn")
+        except metadata.PackageNotFoundError as error:
+            raise RuntimeError("scikit-learn is required to load this model; install requirements-ml.txt") from error
+        if _major_minor(recorded_sklearn) != _major_minor(runtime_sklearn):
+            raise ModelCompatibilityError(
+                f"Model was trained with scikit-learn {recorded_sklearn}, but runtime has {runtime_sklearn}; "
+                "install the recorded version or retrain the model"
+            )
     return bundle
 
 
@@ -144,3 +156,11 @@ def _validate_bundle(bundle: Mapping[str, Any]) -> None:
     for name in JUDGE_NAMES:
         if not callable(getattr(models[name], "predict_proba", None)):
             raise ModelCompatibilityError(f"Model for {name} does not implement predict_proba")
+
+
+def _major_minor(version: str) -> tuple[int, int]:
+    try:
+        parts = version.split(".")
+        return int(parts[0]), int(parts[1])
+    except (ValueError, IndexError) as error:
+        raise ModelCompatibilityError(f"Unrecognized scikit-learn version string: {version!r}") from error
