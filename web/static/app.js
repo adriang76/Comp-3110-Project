@@ -90,6 +90,7 @@ function renderResults() {
   }
   renderCode();
   renderTable();
+  renderInspector();
 }
 
 function renderCode() {
@@ -169,4 +170,60 @@ function selectLine(oldLine) {
   document.querySelectorAll('[data-old]').forEach((node) => {
     node.classList.toggle('selected', Number(node.dataset.old) === oldLine);
   });
+  renderTable();
+  renderInspector();
+}
+
+function renderInspector() {
+  const root = $('inspector');
+  root.replaceChildren();
+  if (!resultData || resultData.mappings.length === 0) {
+    $('selected-label').textContent = 'No lines';
+    root.append(element('p', 'No old lines to inspect.'));
+    return;
+  }
+  const mapping = resultData.mappings[selectedOldLine - 1];
+  if (!mapping) return;
+  $('selected-label').textContent = `OLD LINE ${mapping.old}`;
+
+  const summary = element('div', null, 'line-summary');
+  summary.append(
+    element('span', `${mapping.old} → ${mapping.new}`),
+    element('div', statusLabels[mapping.status]),
+  );
+  root.append(summary, element('div', resultData.old[mapping.old - 1], 'snippet'));
+  if (mapping.new > 0) root.append(element('div', resultData.new[mapping.new - 1], 'snippet'));
+
+  root.append(element('div', 'Candidate evidence', 'small'));
+  for (const candidate of mapping.candidates) {
+    root.append(element(
+      'span',
+      `New line ${candidate.line}: ${percent(candidate.share)} share · weight ${Number(candidate.weight).toFixed(3)}`,
+      'candidate',
+    ));
+  }
+
+  const heading = element('div', null, 'judge judge-head');
+  heading.append(element('span', 'Judge'), element('span', 'Prediction'), element('span', 'Reliability / weight'));
+  root.append(heading);
+  for (const vote of mapping.votes) {
+    const row = element('div', null, 'judge');
+    row.append(
+      element('span', vote.judge),
+      element('span', vote.line ?? 'Abstain', vote.line === mapping.new ? 'winner' : ''),
+    );
+    const scores = element('div', `${percent(vote.reliability)} / ${percent(vote.weight)}`);
+    const bar = element('div', null, 'bar');
+    const fill = element('i');
+    fill.style.width = `${Math.max(0, Math.min(1, vote.weight || 0)) * 100}%`;
+    bar.append(fill);
+    scores.append(bar);
+    row.append(scores);
+    root.append(row);
+  }
+  root.append(element(
+    'p',
+    `${resultData.strategy} strategy. Reliability values estimate judge-candidate correctness; normalized weight is not a calibrated mapping probability.`,
+    'small',
+  ));
 }

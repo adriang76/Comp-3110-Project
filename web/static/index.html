@@ -74,7 +74,8 @@
         </div>
       </section>
 
-      <section class="panel table-panel" aria-label="Line mapping table">
+      <div class="detail-grid">
+        <section class="panel table-panel" aria-label="Line mapping table">
           <div class="section-title">
             <h3>Line mappings</h3>
             <select id="filter" aria-label="Filter mappings">
@@ -87,7 +88,15 @@
           <div class="table-scroll">
             <table><thead><tr><th>Old line</th><th>New line</th><th>Status</th><th>Vote share</th></tr></thead><tbody id="mapping-body"></tbody></table>
           </div>
-      </section>
+        </section>
+        <section class="panel inspector" aria-label="Judge inspector">
+          <div class="section-title">
+            <h3>Judge inspector</h3>
+            <span class="tag" id="selected-label">Select a line</span>
+          </div>
+          <div id="inspector"></div>
+        </section>
+      </div>
       <p class="footnote">“Exact, shifted” means equal normalized content at another line number; it does not prove a semantic move. −1 means no accepted correspondence, not a confirmed deletion. ML vote shares are decision scores, not calibrated probabilities.</p>
     </section>
   </main>

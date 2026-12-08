@@ -45,6 +45,13 @@ class TestWebServerMilestone(unittest.TestCase):
         self.assertIn('id="connections"', page)
         self.assertIn('id="strategy"', page)
 
+    def test_judge_inspector_asset_is_served(self):
+        with urlopen(self.base_url + "/app.js", timeout=2) as response:
+            script = response.read().decode("utf-8")
+        self.assertIn("function renderInspector()", script)
+        self.assertIn("vote.reliability", script)
+        self.assertIn("vote.weight", script)
+
     def test_unknown_route_returns_json_404(self):
         with self.assertRaises(HTTPError) as error:
             urlopen(self.base_url + "/nope", timeout=2)
