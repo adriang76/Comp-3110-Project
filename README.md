@@ -89,6 +89,20 @@ From the repository root:
 python3 -m src.main.main dataset/original/calculator_v1.java dataset/modified/calculator_v2.java
 ```
 
+To compare two public GitHub source files directly and print the one-based line
+mapping table, run:
+
+```sh
+python3 -m src.main.github_demo https://github.com/owner/repo/blob/main/path/old.py https://github.com/owner/repo/blob/main/path/new.py
+```
+
+The GitHub demo defaults to the trained ML strategy. Add `--strategy majority`
+to use the existing voting baseline, or use `--model models/reliability.joblib`
+to specify a trusted local model. HTTPS GitHub blob links and direct raw-content
+links are accepted. Use a commit-pinned URL for reproducible results. This
+local demo supports public UTF-8 files up to 120 KB, 400 lines, and 1,500
+characters per line; it does not fetch private repositories.
+
 The default output is an old-line-to-new-line table. Unresolved old lines show
 `-1`. Add `--verbose` for per-judge predictions, candidate vote counts,
 confidence, decision status, final table, and elapsed time. Movement detection
