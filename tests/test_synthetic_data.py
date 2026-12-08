@@ -126,6 +126,22 @@ class TestSyntheticMutationGenerator(unittest.TestCase):
             paths = collect_source_files([root], extensions=(".java",), max_files=10)
             self.assertEqual(paths, [(root / "example.java").resolve()])
 
+    def test_explicit_corpus_exclusions_keep_external_eval_data_out(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            training = root / "training"
+            evaluation = root / "instructor-evaluation"
+            training.mkdir()
+            evaluation.mkdir()
+            (training / "sample.py").write_text("x = 1\n", encoding="utf-8")
+            (evaluation / "answer.py").write_text("x = 2\n", encoding="utf-8")
+            paths = collect_source_files(
+                [root],
+                extensions=(".py",),
+                exclude_roots=(evaluation,),
+            )
+            self.assertEqual(paths, [(training / "sample.py").resolve()])
+
     def test_generation_config_persists_seed_and_file_split(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

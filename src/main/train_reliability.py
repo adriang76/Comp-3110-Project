@@ -218,10 +218,15 @@ def train_from_corpus(
     metrics_path: Path,
     generation_config_path: Path,
     tune_hyperparameters: bool = True,
+    exclude_roots: Sequence[Path] = (),
 ) -> dict[str, Any]:
     """Collect, file-split, generate, fit, validate, and persist the model."""
     pipeline_started = perf_counter()
-    all_corpus_files = collect_source_files(roots or None, extensions=extensions)
+    all_corpus_files = collect_source_files(
+        roots or None,
+        extensions=extensions,
+        exclude_roots=exclude_roots,
+    )
     corpus_files = sorted(random.Random(seed).sample(
         all_corpus_files,
         min(max_files, len(all_corpus_files)),
@@ -240,6 +245,7 @@ def train_from_corpus(
         config,
         examples_per_file,
         max_lines,
+        exclude_roots=exclude_roots,
     )
 
     generated = generate_pairs(
@@ -255,6 +261,7 @@ def train_from_corpus(
     corpus_config = {
         "source_roots": [str(path.resolve()) for path in roots],
         "extensions": list(extensions),
+        "explicit_exclusion_roots": [str(path.resolve()) for path in exclude_roots],
         "eligible_source_files": len(all_corpus_files),
         "selected_source_files": len(corpus_files),
         "train_source_files": len(source_splits["train"]),
@@ -408,6 +415,7 @@ def _parameter_candidates(base: int, tune: bool, leaf: bool) -> list[int]:
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train one reliability model for each diff judge")
     parser.add_argument("--corpus-root", type=Path, action="append", default=[], help="source root; repeat for multiple roots (default: Python standard library)")
+    parser.add_argument("--exclude-root", type=Path, action="append", default=[], help="corpus subtree to exclude; repeat for manual/instructor evaluation data")
     parser.add_argument("--extensions", nargs="+", default=[".py"], help="source extensions to collect")
     parser.add_argument("--max-files", type=int, default=18, help="maximum deterministic corpus size")
     parser.add_argument("--examples-per-file", type=int, default=2)
@@ -450,6 +458,7 @@ def main(argv: list[str] | None = None) -> int:
         args.metrics,
         args.generation_config,
         not args.no_hyperparameter_tuning,
+        args.exclude_root,
     )
     print(json.dumps({key: value for key, value in report.items() if key != "models"}, indent=2))
     for judge_name, values in report["models"].items():

@@ -251,6 +251,7 @@ def save_generation_config(
     config: MutationConfig,
     examples_per_file: int,
     max_lines: int,
+    exclude_roots: Sequence[str | Path] = (),
 ) -> None:
     """Persist corpus membership, file splits and random generation settings."""
     payload = {
@@ -269,6 +270,7 @@ def save_generation_config(
             for name, paths in split_files.items()
         },
         "training_prohibited_roots": ["dataset/original", "dataset/modified"],
+        "explicit_exclusion_roots": [str(Path(path).resolve()) for path in exclude_roots],
     }
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
