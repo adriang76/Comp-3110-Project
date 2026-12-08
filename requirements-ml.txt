@@ -1,0 +1,3 @@
+# Optional dependencies for reliability model training and inference.
+scikit-learn>=1.3,<2
+joblib>=1.2,<2

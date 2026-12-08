@@ -27,9 +27,9 @@ class SourceLine:
 class MutationConfig:
     """Rates and generation limits for synthetic mutations."""
 
-    mutation_rate: float = 0.18
+    mutation_rate: float = 0.75
     min_mutations: int = 1
-    max_mutations: int = 4
+    max_mutations: int = 5
     mutation_rates: Mapping[str, float] = field(default_factory=lambda: {
         "insert_line": 1.0,
         "delete_line": 0.8,
@@ -322,7 +322,13 @@ def _apply_mutation(
     line = lines[index]
     original_id = line.original_id
     if operation == "modify_line":
-        line.content = _modify_content(line.content, rng)
+        peer_lines = [other for other in lines if other is not line]
+        if peer_lines and rng.random() < 0.45:
+            # Preserve identity while producing duplicate text. This models
+            # realistic edits that make two distinct source lines look alike.
+            line.content = rng.choice(peer_lines).content
+        else:
+            line.content = _modify_content(line.content, rng)
     elif operation == "rename_identifier":
         line.content = _rename_identifier(line.content, rng)
     elif operation == "modify_expression":
