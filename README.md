@@ -202,3 +202,163 @@ evaluation accepts interchangeable engines without passing them ground truth.
 	algorithm options.
 - [Python `difflib` documentation](https://docs.python.org/3/library/difflib.html)
 	for the baseline matcher.
+
+## ML adaptive reliability extension
+
+The majority strategy above remains the default and is unchanged. The optional
+ML strategy predicts **whether a judge's current candidate is reliable for
+this particular old line**. It does not predict a new line number or classify
+the change as moved/modified/duplicated. The `ml_supervisor` reuses the same
+eight judge predictions, extracts candidate/context/agreement features, and
+calls one shallow decision tree per judge when both labels occur in training;
+single-class judges use a constant-probability fallback. Each estimator uses
+`predict_proba()` to produce a new reliability score for every proposed line mapping. Abstaining
+judges have no candidate or weight.
+
+The current fixed feature schema has 20 numeric, inference-time features:
+line lengths/token counts/duplicate counts, punctuation and empty-line
+indicators, exact/character/token similarity, relative position/length,
+neighbor context, candidate agreement, distinct candidates, abstentions, and
+neighboring-map agreement. Ground truth is not part of feature extraction.
+Candidate weights are summed and divided by active reliability mass; an
+accepted candidate must have **strictly more than 50%** of active weight and
+meet the minimum absolute candidate-weight threshold selected on validation.
+This normalized share is a decision score, **not a calibrated probability**
+that the final correspondence is correct. If two old lines claim one new line,
+the stronger share/weight wins; identical evidence leaves both unresolved.
+
+### Train and run
+
+The ML extension requires Python 3.10+ and the optional packages in
+[requirements-ml.txt](requirements-ml.txt). Use a virtual environment rather
+than changing the system Python:
+
+```sh
+python3.10 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements-ml.txt
+```
+
+Train the eight models separately from the line-tracking CLI:
+
+```sh
+python -m src.main.train_reliability
+```
+
+Defaults use the local Python standard-library sources, a fixed seed, up to 18
+source files, two generated variants per source file, and a 60-line snippet
+limit. Each variant contains one to five mutations. The
+corpus is sampled and split by source file before mutation generation. Train,
+validation, and held-out test file groups are disjoint. Only train and
+validation groups are generated/scored by the training command; the benchmark
+regenerates the reserved test group later. `results/synthetic_generation.json`
+records paths, group membership, rates, example counts, and seed. Source code
+mutations need not compile. To use other languages or repositories, add
+`--corpus-root PATH` (repeatable) and `--extensions .java .c .cpp`; local
+`dataset/original`, `dataset/modified`, and mapping files are explicitly
+excluded from synthetic collection. Pass `--exclude-root PATH` for any
+additional external group/instructor evaluation corpus that must stay out of
+training.
+
+Training writes the eight-model artifact to
+[models/reliability.joblib](models/reliability.joblib) and per-judge class
+balance, validation accuracy/precision/recall, Brier score, feature importance,
+tree depth, and timing to
+[results/reliability_training_metrics.json](results/reliability_training_metrics.json).
+The group and instructor evaluation data are never used as training examples.
+One-class judges use a constant-probability fallback instead of failing to
+train. The checked-in model records dependency versions; loading is rejected
+when its scikit-learn major/minor version or feature schema is incompatible.
+For each judge with both training classes, training evaluates a small grid of
+tree depths around the configured default and leaf sizes at half/default/double
+the configured value. Validation Brier score selects the tree, with validation
+F1 as a tie-breaker; the chosen per-judge parameters are saved in the artifact.
+
+Run ML mapping by explicitly naming the trusted model artifact:
+
+```sh
+python -m src.main.main dataset/original/calculator_v1.java dataset/modified/calculator_v2.java --strategy ml --model models/reliability.joblib
+python -m src.main.main dataset/original/calculator_v1.java dataset/modified/calculator_v2.java --strategy ml --model models/reliability.joblib --verbose
+```
+
+The existing default remains majority voting:
+
+```sh
+python -m src.main.main OLD_FILE NEW_FILE --strategy majority
+```
+
+Verbose ML output includes each line's original content, eight judge
+proposals/abstentions, feature vectors, learned reliability scores, normalized
+judge weights, candidate-weight distribution, accepted/unresolved status, and
+conflicts. The decision-tree probabilities vary by line where training data
+supports that variation; token models with no observed incorrect training
+candidate fall back to a constant score until the corpus supplies negative
+examples. `joblib` is pickle-based and can execute code when loaded. Never load
+an artifact from an untrusted source; the CLI requires an explicit `--model`
+path and does not search for or load an implicit model.
+
+### Comparative experiments
+
+Run the 14-way comparison (difflib, eight judges, majority, equal active
+weight, static training-accuracy weight, ML adaptive weight, and candidate
+oracle):
+
+```sh
+python -m src.main.adaptive_benchmark --model models/reliability.joblib --repeats 3 --output results/adaptive_benchmark.md
+```
+
+All voting approaches use the same precomputed judge predictions, strict
+greater-than-50% share rule, validation-selected evidence floor, and
+one-to-one conflict resolution. The candidate oracle is an optimistic
+per-old-line bound that uses labels to select a correct judge proposal and
+ignores global assignment conflicts. It is an evaluation-only measure, never
+available to prediction code. Unmatched lines remain unresolved; the current
+strategies do not assert confirmed deletion labels. An optional
+`--instructor-mappings-dir PATH` adds an instructor dataset when one is
+available; none was present in this workspace.
+
+On the current run (three repeated timing passes), the held-out synthetic set
+contains six mutated pairs from three test source files and 359 positive
+correspondences plus one deletion. The group XML set contains 72 positive
+correspondences plus five deletion annotations:
+
+| Evaluation | Strategy | Correct | Incorrect | Accuracy/coverage | Precision | Candidate recall | Median total ms | ML overhead ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Held-out synthetic | Python difflib | 351 | 0 | 97.77% | 100.00% | 99.72% | 1.296 | 0 |
+| Held-out synthetic | Strict majority | 271 | 0 | 75.49% | 100.00% | 99.72% | 784.007 | 0 |
+| Held-out synthetic | Equal active-voter weight | 357 | 0 | 99.44% | 100.00% | 99.72% | 785.849 | 0 |
+| Held-out synthetic | Static training-accuracy weight | 357 | 0 | 99.44% | 100.00% | 99.72% | 785.712 | 0 |
+| Held-out synthetic | ML per-line adaptive weight | 357 | 0 | 99.44% | 100.00% | 99.72% | 1202.151 | 422.537 |
+| Held-out synthetic | Candidate oracle | 358 | 0 | 99.72% | 100.00% | 99.72% | 779.914 | 0 |
+| Group XML | Python difflib | 43 | 6 | 59.72% | 87.76% | 95.83% | 0.715 | 0 |
+| Group XML | Strict majority | 60 | 3 | 83.33% | 95.24% | 95.83% | 625.612 | 0 |
+| Group XML | Equal active-voter weight | 63 | 4 | 87.50% | 94.03% | 95.83% | 625.794 | 0 |
+| Group XML | Static training-accuracy weight | 63 | 8 | 87.50% | 88.73% | 95.83% | 625.107 | 0 |
+| Group XML | ML per-line adaptive weight | 61 | 8 | 84.72% | 88.41% | 95.83% | 713.219 | 93.906 |
+| Group XML | Candidate oracle | 69 | 0 | 95.83% | 100.00% | 95.83% | 624.098 | 0 |
+
+The ML approach **did not outperform** equal-active or static weighting in this
+experiment: it tied them on held-out synthetic data and was lower on the group
+XML set. Its inference overhead was also higher. The evidence does not support
+a claim that learned weighting improves accuracy. The report includes all
+individual judge rows, deletion/unresolved counts, per-category synthetic
+results, and model metrics at
+[results/adaptive_benchmark.md](results/adaptive_benchmark.md).
+
+The run trained on 18 sampled files from 997 eligible local standard-library
+sources (12 train / 3 validation / 3 held out), two variants per file and 60
+lines maximum. There were 7,888 training candidate examples and 1,044
+validation examples. Incorrect candidates were rare: e.g. Myers-Line had 5
+incorrect of 1,116 proposals; Myers-Token and Minimal-Token observed no
+incorrect candidates and therefore use constant fallbacks. The validation
+procedure selected an absolute candidate weight of 2.0 (validation F1 98.60%,
+precision 100%, coverage 97.24%). The tiny held-out and annotated datasets,
+synthetic distribution, strong class imbalance, and correlated Git judges make
+these results preliminary. In particular, synthetic unchanged lines dominate
+the sample; see the moved/modified/duplicated rows in the saved report.
+
+The training pipeline took 7.183 seconds on the development machine, including
+Git-based data generation and validation tuning; model fitting/search took
+1.077 seconds. On the group dataset, ML required 713.219 ms total over five
+pairs, including 93.906 ms of feature/model/voting overhead. Times are local, include Git
+subprocesses for judges, and are not directly comparable across machines.
