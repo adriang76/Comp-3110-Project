@@ -6,9 +6,9 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from .coarse_to_fine import CoarseToFineEngine
 from .dataset_loader import DatasetPair, load_dataset
 from .diff_engine import validate_engine_result
+from .engines import ENGINE_TYPES, create_engine
 from .normalize import normalize_file
 
 
@@ -74,6 +74,7 @@ def report(name, counts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--detailed", action="store_true", help="Show mismatches")
+    parser.add_argument("--engine", choices=ENGINE_TYPES, default="v22")
     parser.add_argument("--csv", type=Path, help="Write all annotated predictions to a new CSV")
     args = parser.parse_args()
     if args.csv and args.csv.exists():
@@ -81,7 +82,7 @@ def main():
 
     group = [(pair, None) for pair in load_dataset("dataset/mappings")]
     instructor = list(instructor_pairs(Path("eval_dataset/eclipseTest")))
-    engine = CoarseToFineEngine()
+    engine = create_engine(args.engine)
     totals = {"Group": Counter(), "Instructor": Counter()}
     checked_only = Counter()
     rows = []

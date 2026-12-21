@@ -3,7 +3,7 @@
 import subprocess
 from collections import Counter, defaultdict
 
-from src.main.coarse_to_fine import CoarseToFineEngine
+from src.main.engines import DeterministicEngine
 from src.main.normalize import normalize_line
 from .evidence import sig
 
@@ -19,7 +19,7 @@ def extract(repo, fix, path, baseline=False):
     hist = git(repo, "rev-list", "--max-count=102", fix, "--", ":(literal)" + path).splitlines()
     if len(hist) < 2 or hist[0] != fix:
         raise ValueError("Expected fix to existing file")
-    engine = CoarseToFineEngine()
+    engine = DeterministicEngine()
 
     def read(r):
         return git(repo, "show", r + ":" + path).splitlines()

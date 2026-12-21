@@ -39,6 +39,15 @@ class TestCoarseToFineCli(unittest.TestCase):
         self.assertIn("Unclaimed new lines: []", text)
         self.assertIn("Total execution time:", text)
 
+    def test_v11_baseline_remains_selectable(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = main(
+                [str(self.old_file), str(self.new_file), "--engine", "v11"]
+            )
+        self.assertEqual(status, 0)
+        self.assertIn("1                3", output.getvalue())
+
     def test_deleted_line_prints_negative_one(self):
         self.new_file.write_text("A\nD\n", encoding="utf-8")
         output = io.StringIO()

@@ -70,6 +70,15 @@ class TestTokenJudges(unittest.TestCase):
         self.assertEqual(unmatched_old, [1, 2])
         self.assertEqual(unmatched_new, [1])
 
+    def test_cached_tokens_match_direct_prediction(self):
+        judge = GitTokenJudge("myers")
+        old = ["int total = a + b;", "return total;"]
+        new = ["int result = a + b;", "return result;"]
+        self.assertEqual(
+            judge.predict(old, new),
+            judge.predict_tokens(tokenize_lines(old), tokenize_lines(new)),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

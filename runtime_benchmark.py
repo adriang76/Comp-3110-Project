@@ -2,14 +2,15 @@ from pathlib import Path
 from time import perf_counter
 from statistics import median
 import csv
-from src.main.coarse_to_fine import CoarseToFineEngine
+import argparse
 from src.main.combined_benchmark import instructor_pairs
 from src.main.dataset_loader import load_dataset
+from src.main.engines import ENGINE_TYPES
 from src.main.line_judges import GitLineJudge
 from src.main.normalize import normalize_file
 
 
-class TimedEngine(CoarseToFineEngine):
+class TimingMixin:
     def __init__(self):
         super().__init__()
         self.line_seconds = self.token_seconds = 0.0
@@ -29,6 +30,15 @@ class TimedEngine(CoarseToFineEngine):
         return result
 
 
+parser = argparse.ArgumentParser(description="Compare one coarse-to-fine engine with Myers")
+parser.add_argument("--engine", choices=ENGINE_TYPES, default="v22")
+parser.add_argument("--runs", type=int, default=5)
+args = parser.parse_args()
+if args.runs < 1:
+    parser.error("--runs must be positive")
+TimedEngine = type("TimedEngine", (TimingMixin, ENGINE_TYPES[args.engine]), {})
+
+
 pairs = [
     (g, p, normalize_file(str(p.old_file)), normalize_file(str(p.new_file)))
     for g, ps in [
@@ -39,10 +49,10 @@ pairs = [
 ]
 # Warm up both paths once, then alternate method order on each repetition.
 for g, p, old, new in pairs:
-    CoarseToFineEngine().diff(old, new)
+    ENGINE_TYPES[args.engine]().diff(old, new)
     GitLineJudge("myers").predict(old, new)
 rows = []
-for run in range(5):
+for run in range(args.runs):
     for g, p, old, new in pairs:
 
         def v11():
@@ -84,7 +94,8 @@ for run in range(5):
             ]
         )
     print("Completed", run + 1, flush=True)
-with open("results/runtime_local.csv", "w", newline="") as f:
+runtime_path = f"results/runtime_{args.engine}_local.csv"
+with open(runtime_path, "w", newline="") as f:
     w = csv.writer(f)
     w.writerow(
         [
@@ -94,9 +105,9 @@ with open("results/runtime_local.csv", "w", newline="") as f:
             "old_lines",
             "new_lines",
             "labels",
-            "v11_correct",
+            "engine_correct",
             "myers_correct",
-            "v11_seconds",
+            "engine_seconds",
             "line_seconds",
             "token_seconds",
             "token_called",
@@ -107,7 +118,9 @@ with open("results/runtime_local.csv", "w", newline="") as f:
 for g in ["Group", "Eclipse", "Combined"]:
     rr = [r for r in rows if g == "Combined" or r[1] == g]
     first = [r for r in rr if r[0] == 1]
-    totals = lambda idx: [sum(r[idx] for r in rr if r[0] == k) for k in range(1, 6)]
+    totals = lambda idx: [
+        sum(r[idx] for r in rr if r[0] == k) for k in range(1, args.runs + 1)
+    ]
     print(
         g,
         "pairs",
@@ -123,7 +136,7 @@ for g in ["Group", "Eclipse", "Combined"]:
     )
     for idx in [8, 9, 10, 12]:
         print(
-            {8: "V11", 9: "Line", 10: "Token", 12: "Myers"}[idx],
+            {8: args.engine.upper(), 9: "Line", 10: "Token", 12: "Myers"}[idx],
             "median",
             median(totals(idx)),
             "range",
@@ -132,3 +145,4 @@ for g in ["Group", "Eclipse", "Combined"]:
         )
     medpairs = [(median([r[8] for r in rr if r[2] == p[2]]), p[2], p[3], p[4]) for p in first]
     print("median per pair", median(r[0] for r in medpairs), "slowest", max(medpairs))
+print("Saved", runtime_path)

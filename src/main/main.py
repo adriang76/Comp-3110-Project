@@ -1,11 +1,11 @@
-"""Command-line interface for the V11 coarse-to-fine line tracker."""
+"""Command-line interface for coarse-to-fine line tracking."""
 
 import argparse
 import sys
 from pathlib import Path
 from time import perf_counter
 
-from .coarse_to_fine import CoarseToFineEngine
+from .engines import ENGINE_TYPES, create_engine
 from .git_diff import GitDiffError
 from .normalize import normalize_file
 
@@ -14,6 +14,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Track source lines between two file versions")
     parser.add_argument("old_file", type=Path, help="path to the original file")
     parser.add_argument("new_file", type=Path, help="path to the modified file")
+    parser.add_argument(
+        "--engine",
+        choices=ENGINE_TYPES,
+        default="v22",
+        help="matching engine (default: v22; v11 reproduces the submitted baseline)",
+    )
     parser.add_argument("--verbose", action="store_true", help="show unmatched lines and timing")
     args = parser.parse_args(argv)
 
@@ -26,7 +32,9 @@ def main(argv: list[str] | None = None) -> int:
         start = perf_counter()
         old_lines = normalize_file(str(args.old_file))
         new_lines = normalize_file(str(args.new_file))
-        mapping, unmatched_old, unmatched_new = CoarseToFineEngine().diff(old_lines, new_lines)
+        mapping, unmatched_old, unmatched_new = create_engine(args.engine).diff(
+            old_lines, new_lines
+        )
         elapsed = perf_counter() - start
     except (OSError, UnicodeError, GitDiffError, ValueError) as error:
         print(f"Unable to compare files: {error}", file=sys.stderr)

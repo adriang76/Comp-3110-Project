@@ -35,6 +35,14 @@ class GitTokenJudge:
     def predict(self, old_lines: list[str], new_lines: list[str]) -> dict[int, int]:
         old_tokens = tokenize_lines(old_lines)
         new_tokens = tokenize_lines(new_lines)
+        return self.predict_tokens(old_tokens, new_tokens)
+
+    def predict_tokens(
+        self,
+        old_tokens: list[tuple[str, int]],
+        new_tokens: list[tuple[str, int]],
+    ) -> dict[int, int]:
+        """Predict from cached token streams shared by all four judges."""
         if not old_tokens or not new_tokens:
             return {}
 

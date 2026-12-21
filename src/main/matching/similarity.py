@@ -60,3 +60,87 @@ def recover_voting_ties(
             if winner is not None and winner not in reserved:
                 proposals[i] = winner
     return unique_claims(proposals)
+
+
+def recover_clear_similarity_winners(
+    old: list[str], new: list[str], accepted: Mapping, uncertain: set[int], votes: Votes
+) -> Mapping:
+    """Resolve competing proposals only when both similarity measures agree.
+
+    Unlike ``recover_voting_ties``, judge counts need not tie. This recognizes
+    that several correlated algorithms can support the same weaker candidate.
+    """
+    reserved = set(accepted.values())
+    proposals = {}
+    for source in uncertain:
+        if len(votes[source]) < 2:
+            continue
+        winner = best_edit(old[source - 1], list(votes[source]), new, require_both=True)
+        if winner is None or winner in reserved:
+            continue
+        # A lone judge can overrule a correlated plurality only with especially
+        # strong content evidence. This keeps weak one-vote outliers terminal.
+        winner_score = similarity(old[source - 1], new[winner - 1]).mean
+        if votes[source][winner] == 1 and winner_score < 0.75:
+            continue
+        proposals[source] = winner
+    return unique_claims(proposals)
+
+
+def recover_strong_single_candidates(
+    old: list[str],
+    new: list[str],
+    accepted: Mapping,
+    uncertain: set[int],
+    votes: Votes,
+    minimum_votes: int = 2,
+    minimum_similarity: float = 0.70,
+    minimum_mean: float = 0.75,
+) -> Mapping:
+    """Accept a lone candidate only when independent content evidence is high."""
+    reserved = set(accepted.values())
+    proposals = {}
+    for source in uncertain:
+        if len(votes[source]) != 1:
+            continue
+        destination, support = next(iter(votes[source].items()))
+        score = similarity(old[source - 1], new[destination - 1])
+        if (
+            support >= minimum_votes
+            and destination not in reserved
+            and score.character >= minimum_similarity
+            and score.token >= minimum_similarity
+            and score.mean >= minimum_mean
+        ):
+            proposals[source] = destination
+    return unique_claims(proposals)
+
+
+def recover_clear_vote_pluralities(
+    old: list[str],
+    new: list[str],
+    accepted: Mapping,
+    uncertain: set[int],
+    votes: Votes,
+    minimum_votes: int = 3,
+    minimum_vote_margin: int = 2,
+) -> Mapping:
+    """Recover a clear 3-1-or-better plurality with strong dual similarity."""
+    reserved = set(accepted.values())
+    proposals = {}
+    for source in uncertain:
+        leaders = votes[source].most_common(2)
+        if len(leaders) < 2:
+            continue
+        destination, support = leaders[0]
+        if support < minimum_votes or support - leaders[1][1] < minimum_vote_margin:
+            continue
+        score = similarity(old[source - 1], new[destination - 1])
+        if (
+            destination not in reserved
+            and score.character >= 0.65
+            and score.token >= 0.65
+            and score.mean >= 0.70
+        ):
+            proposals[source] = destination
+    return unique_claims(proposals)

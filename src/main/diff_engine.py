@@ -34,7 +34,11 @@ def complete_result(
 
 
 def validate_consolidations(
-    mapping: dict[int, int], old_lines: list[str], new_lines: list[str]
+    mapping: dict[int, int],
+    old_lines: list[str],
+    new_lines: list[str],
+    *,
+    allow_approximate: bool = False,
 ) -> None:
     """Only adjacent nonempty source lines can reproduce one destination."""
 
@@ -51,9 +55,15 @@ def validate_consolidations(
 
         sources.sort()
 
-        # Require consecutive original lines
-        expected_sources = list(range(sources[0], sources[-1] + 1))
+        if allow_approximate:
+            if any(right - left > 2 for left, right in zip(sources, sources[1:])):
+                raise ValueError(f"Non-contiguous consolidation at destination {destination}")
+            if any(not tokenize_line(old_lines[source - 1]) for source in sources):
+                raise ValueError(f"Empty line in consolidation at source {sources[0]}")
+            continue
 
+        # Exact V11 joins require consecutive original lines.
+        expected_sources = list(range(sources[0], sources[-1] + 1))
         if sources != expected_sources:
             raise ValueError(f"Non-contiguous consolidation at destination {destination}")
 
@@ -82,6 +92,7 @@ def validate_result(
     new_line_count: int,
     *,
     allow_consolidation: bool = False,
+    allow_approximate_consolidation: bool = False,
     old_lines: list[str] | None = None,
     new_lines: list[str] | None = None,
 ) -> None:
@@ -111,7 +122,12 @@ def validate_result(
         if len(old_lines) != old_line_count or len(new_lines) != new_line_count:
             raise ValueError("Source lengths must agree with line counts")
 
-        validate_consolidations(mapping, old_lines, new_lines)
+        validate_consolidations(
+            mapping,
+            old_lines,
+            new_lines,
+            allow_approximate=allow_approximate_consolidation,
+        )
 
     for lines, limit, label in (
         (unmatched_old, old_line_count, "old"),
@@ -141,6 +157,9 @@ def validate_engine_result(
         len(old),
         len(new),
         allow_consolidation=getattr(engine, "allow_consolidation", False),
+        allow_approximate_consolidation=getattr(
+            engine, "allow_approximate_consolidation", False
+        ),
         old_lines=old,
         new_lines=new,
     )
