@@ -1,0 +1,13 @@
+version,status,main_change,group_correct,group_total,eclipse_correct,eclipse_total,combined_correct,combined_total,synthetic_correct,synthetic_total,combined_runtime_seconds
+V11,baseline,submitted coarse-to-fine,75,77,269,298,344,375,118,127,12.5309
+V12,rejected,defer all duplicate majorities,73,77,270,298,343,375,,,not_measured
+V13,retained,consistent identifier-substitution block,75,77,272,298,347,375,,,not_measured
+V14,retained,terminal dual-similarity winner,75,77,274,298,349,375,,,not_measured
+V15,retained,strong two-vote single candidate,75,77,275,298,350,375,,,not_measured
+V16,retained,weak-consensus deletion gate,75,77,277,298,352,375,,,not_measured
+V17,retained,projected-edit deletion gate,75,77,278,298,353,375,,,not_measured
+V18,retained,bounded confidence-tier iteration,75,77,279,298,354,375,,,not_measured
+V19,retained,clear high-similarity plurality,75,77,280,298,355,375,,,not_measured
+V20,retained,bounded approximate consolidation,75,77,282,298,357,375,,,not_measured
+V21,retained,conflict-aware exact movement,75,77,283,298,358,375,,,not_measured
+V22,preferred,token-subsequence consolidation,75,77,284,298,359,375,120,127,14.7242

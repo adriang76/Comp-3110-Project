@@ -29,7 +29,9 @@ Old file line    New file line
 8                12
 ```
 
-Both `python3 main.py` and `python3 -m src.main.main` run **coarse-to-fine (V11)**.
+Both `python3 main.py` and `python3 -m src.main.main` run the strongest
+deterministic engine, **V22**. Reproduce the submitted V11 baseline with
+`--engine v11`; select V22 explicitly with `--engine v22`.
 No model, training step or third-party Python package is required.
 
 ## How it works
@@ -58,8 +60,8 @@ Use `mapping.get(old_line, -1)` to reproduce the displayed convention.
 ## Reproduce the evaluation
 
 ```sh
-python3 -m src.main.combined_benchmark --detailed
-python3 -m src.main.combined_benchmark --csv results/my_run.csv
+python3 -m src.main.combined_benchmark --engine v22 --detailed
+python3 -m src.main.combined_benchmark --engine v22 --csv results/my_run.csv
 ```
 
 Choose an unused CSV filename. The benchmark scores each annotated original
@@ -69,22 +71,27 @@ labels are read separately from the source files.
 | Dataset | Pairs | Correct | Incorrect | Accuracy |
 | --- | ---: | ---: | ---: | ---: |
 | [Group](dataset/mappings) | 5 | 75/77 | 2 | 97.40% |
-| [Eclipse](eval_dataset/eclipseTest) | 28 | 269/298 | 29 | 90.27% |
-| Eclipse checked subset | 27 | 257/286 | 29 | 89.86% |
-| Group + all Eclipse | 33 | 344/375 | 31 | 91.73% |
+| [Eclipse](eval_dataset/eclipseTest) | 28 | 284/298 | 14 | 95.30% |
+| Eclipse checked subset | 27 | 272/286 | 14 | 95.10% |
+| Group + all Eclipse | 33 | 359/375 | 16 | 95.73% |
+
+V11 remains pinned at commit `ab3b1b42f05cfa6aca298df0beeb9cb81102b106`
+and reproduces 344/375. V22's hypotheses, ablation, independent synthetic
+result, and limitations are documented in [the research report](research/report.md).
 
 The checked subset excludes DoubleCache and is already included in Eclipse.
 We used these examples during development. Repeated braces, changes to case
 or indentation and extensive rewrites can still lead to incorrect mappings.
 
-To repeat the timing comparison between Myers and V11, run
-`python3 runtime_benchmark.py`. It reports median times over five runs
-after a warm-up. Times vary by machine.
+To repeat the timing comparison, run `python3 runtime_benchmark.py --engine
+v22 --runs 5` (or select `v11`). It reports median times after a warm-up.
+Times vary by machine.
 
 ## Identification of Bug-Introducing Changes
 
 Given a fix and a file, the [bonus tool](src/bonus) predicts which earlier
-commit introduced the bug. It uses the same Python and Git setup as V11.
+commit introduced the bug. New traces use V22; the saved 520-fix benchmark
+below records the submitted V11 predictions for reproducibility.
 
 ### Run the bonus tool
 
@@ -107,7 +114,7 @@ commit and the repository-relative path of a file modified by that commit.
 
 ### How region voting works
 
-1. [Trace the lines](src/bonus/history.py). V11 compares the fix with its parent,
+1. [Trace the lines](src/bonus/history.py). V22 compares the fix with its parent,
    then follows modified and deleted lines back through up to 100 file revisions.
    The first change or lost match on each trace identifies a candidate commit.
 2. [Vote by region](src/bonus/voting.py). Consecutive affected lines form one
@@ -166,9 +173,9 @@ dataset:
 python3 -m src.main.coarse_to_fine_benchmark
 ```
 
-The [results folder](results) contains the V9, V10 and V11 evaluation records.
-V11 is the submitted implementation; earlier experiments are available in Git
-history rather than maintained as separate runtime strategies.
+The [results folder](results) contains V9–V11 records plus the V22 research
+accuracy, runtime, judge-reliability and agreement CSVs. V11 is the submitted
+implementation and remains selectable as the immutable baseline.
 
 ## References
 
