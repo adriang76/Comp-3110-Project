@@ -174,8 +174,8 @@ python3 -m src.main.coarse_to_fine_benchmark
 ```
 
 The [results folder](results) contains V9–V11 records plus the V22 research
-accuracy, runtime, judge-reliability and agreement CSVs. V11 is the submitted
-implementation and remains selectable as the immutable baseline.
+accuracy, runtime, judge-reliability, agreement and voting-strategy CSVs. V11
+is the submitted implementation and remains selectable as the immutable baseline.
 
 ## References
 

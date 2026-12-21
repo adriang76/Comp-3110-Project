@@ -82,6 +82,24 @@ deterministic gates: dual similarity, repeated substitution, candidate margin,
 confidence tier, and local block consistency. Abstentions never count as votes
 against a candidate.
 
+The isolated proposal-selection comparison confirms that weighting helps only
+modestly and remains far below the full pipeline:
+
+| Strategy | Group | Eclipse |
+| --- | ---: | ---: |
+| Equal | 62/77 (80.52%) | 251/298 (84.23%) |
+| Fixed weights from Group proposal precision | 64/77 (83.12%) | 256/298 (85.91%) |
+| Algorithm-family normalized | 62/77 (80.52%) | 255/298 (85.57%) |
+| Granularity weighted | 64/77 (83.12%) | 256/298 (85.91%) |
+| Context-dependent similarity/uniqueness | 63/77 (81.82%) | 257/298 (86.24%) |
+| Full V22 pipeline | 75/77 (97.40%) | 284/298 (95.30%) |
+
+These selectors choose only among the eight raw judge proposals and therefore
+measure voting, not recovery. `results/voting_strategies.csv` also reports
+abstentions. Fixed weights are learned only from Group before being reported on
+Eclipse; the result is still historical-development evidence, not a held-out
+generalization estimate.
+
 ## ML decision
 
 No ML engine is recommended. The 33 historical pairs already influenced V11

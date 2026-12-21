@@ -1,0 +1,11 @@
+dataset,strategy,correct,total,accuracy,abstentions
+Group,equal,62,77,0.8051948051948052,5
+Group,fixed_group_precision,64,77,0.8311688311688312,3
+Group,family_normalized,62,77,0.8051948051948052,5
+Group,granularity_weighted,64,77,0.8311688311688312,3
+Group,context_heuristic,63,77,0.8181818181818182,4
+Eclipse,equal,251,298,0.8422818791946308,55
+Eclipse,fixed_group_precision,256,298,0.8590604026845637,48
+Eclipse,family_normalized,255,298,0.8557046979865772,52
+Eclipse,granularity_weighted,256,298,0.8590604026845637,48
+Eclipse,context_heuristic,257,298,0.8624161073825504,48

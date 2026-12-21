@@ -49,3 +49,6 @@
   a credible reliability model without leakage.
 - Fair post-refactor runtime medians are V11 12.5309 s and V22 14.7242 s over
   all 33 pairs. V22 pays a 17.5% runtime premium for the retained refinements.
+- Raw-candidate voting on Eclipse ranges from 251/298 for equal voting to
+  257/298 for the context heuristic. Weighting alone remains well below V22's
+  284/298 because it cannot recover candidates the judges never generate.
